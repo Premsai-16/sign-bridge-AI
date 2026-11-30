@@ -7,9 +7,12 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from sqlalchemy import inspect, text
+from .model_seed import restore_model_seed
 from .database import engine
 from .models import Base
 from .routers import enrollment, transcript, consent, auth, realtime, owner, translation, account
+
+restore_model_seed()
 
 # Ensure the configured database has its schema in both local and container runs.
 Base.metadata.create_all(bind=engine)

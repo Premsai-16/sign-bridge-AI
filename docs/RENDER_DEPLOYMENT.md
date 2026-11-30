@@ -23,3 +23,15 @@ Mobile speech: Start Camera primes a reusable media player during the user's tap
 Common phrases use shipped recordings; custom text needs a compatible installed
 voice. Browsers can still require a fresh playback gesture. A physical phone test
 is required; desktop emulation does not prove audible playback on iOS/Android.
+
+## Approved vocabulary seed
+
+The runtime can restore `/etc/secrets/signbridge-model.gz.b64` when no published
+model exists. It is a base64-encoded gzip JSON vocabulary, uploaded privately to
+Render rather than committed to GitHub. The current deployment copy retains all
+13 labels and 131 clips with landmarks rounded to five decimals to fit Render's
+1 MB total secret-file limit. Comparison against the original clips changed no
+predicted labels; maximum confidence difference was 0.0000051. This comparison
+is not a real-world accuracy test. The original local model and videos are intact.
+The seed is restored after ephemeral restarts; newer training still requires
+durable storage and an updated deployment seed to survive redeployment.

@@ -76,9 +76,11 @@ async function playNext() {
   activeJob = job
   const token = generation
   let settled = false
+  let startupTimer: ReturnType<typeof setTimeout> | undefined
   const abort = () => {
     if (activeJob !== job || settled) return
     settled = true
+    clearTimeout(startupTimer)
     generation += 1
     if (audio) { audio.pause(); audio.src = ''; audio = null }
     if (currentUtterance) { currentUtterance.onend = null; currentUtterance.onerror = null; window.speechSynthesis?.cancel(); currentUtterance = null }
@@ -86,10 +88,11 @@ async function playNext() {
     void playNext()
   }
   job.callbacks.signal?.addEventListener('abort', abort, { once: true })
-  const started = () => { if (token !== generation) return; lastSpeech = { text: job.text, language: job.language }; job.callbacks.onStart?.(); notify('speaking', job) }
+  const started = () => { if (token !== generation) return; clearTimeout(startupTimer); lastSpeech = { text: job.text, language: job.language }; job.callbacks.onStart?.(); notify('speaking', job) }
   const finish = (error?: string) => {
     if (token !== generation || settled) return
     settled = true
+    clearTimeout(startupTimer)
     job.callbacks.signal?.removeEventListener('abort', abort)
     busy = false; activeJob = null; audio = null; currentUtterance = null
     if (error) { job.callbacks.onError?.(error); notify('error', job, error) }
@@ -126,6 +129,12 @@ async function playNext() {
   utterance.lang = job.language; utterance.voice = voice || null; utterance.rate = job.rate; utterance.volume = job.volume
   utterance.onstart = started; utterance.onend = () => finish()
   utterance.onerror = event => finish(event.error === 'not-allowed' ? 'The browser blocked speech. Press Test greeting, then try again.' : `Speech playback failed (${event.error}).`)
+  startupTimer = setTimeout(() => {
+    if (token !== generation || settled) return
+    utterance.onend = null; utterance.onerror = null
+    window.speechSynthesis.cancel()
+    finish('Speech did not start. Your browser may require a tap to enable sound or a matching device voice.')
+  }, 6000)
   window.speechSynthesis.resume(); window.speechSynthesis.speak(utterance)
 }
 export function speakText(text: string, language = 'en-IN', rate = 1, callbacks: SpeechCallbacks = {}): boolean {

@@ -40,6 +40,7 @@ export function useMediaPipe(videoRef: React.RefObject<HTMLVideoElement | null>,
   })
 
   useEffect(() => {
+    if (!enabled) return
     const controller = new AbortController()
     const load = async () => {
       try {
@@ -52,6 +53,7 @@ export function useMediaPipe(videoRef: React.RefObject<HTMLVideoElement | null>,
           fileset = await FilesetResolver.forVisionTasks('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.2.3/wasm')
         }
 
+        if (controller.signal.aborted) return
         const options = {
           runningMode: 'VIDEO',
           numHands: 2,
@@ -86,24 +88,28 @@ export function useMediaPipe(videoRef: React.RefObject<HTMLVideoElement | null>,
       controller.abort()
       detectorRef.current?.close()
       detectorRef.current = null
+      setState(current => ({ ...current, ready: false, hands: 0, rawHands: [], features: [], sequence: [] }))
     }
-  }, [])
+  }, [enabled])
 
   useEffect(() => {
     if (!enabled || !state.ready) {
       if (!enabled) resetSequenceRef.current = true
       return
     }
+    let interval = 80
     const detect = (time: number) => {
+      if (document.hidden) { animationFrameRef.current = requestAnimationFrame(detect); return }
       const video = videoRef.current
       const detector = detectorRef.current
-      if (video && detector && video.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA && video.currentTime !== lastVideoTimeRef.current && time - lastDetectionRef.current >= 45) {
+      if (video && detector && video.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA && video.currentTime !== lastVideoTimeRef.current && time - lastDetectionRef.current >= interval) {
         lastDetectionRef.current = time
         lastVideoTimeRef.current = video.currentTime
         try {
           const startedAt = performance.now()
           const result = detector.detectForVideo(video, time)
           const inferenceMs = performance.now() - startedAt
+          interval = Math.min(250, Math.max(80, inferenceMs * 2))
           const detectedHandsList: DetectedHandInfo[] = result.landmarks.map((points, index) => ({
             label: result.handedness[index]?.[0]?.categoryName || `Hand ${index + 1}`,
             score: result.handedness[index]?.[0]?.score || 0.8,

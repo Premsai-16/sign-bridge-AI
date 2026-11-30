@@ -6,4 +6,4 @@ export const authCallback = typeof window !== 'undefined' && new URLSearchParams
 export const authCallbackError = typeof window !== 'undefined'
   ? new URLSearchParams(window.location.search).get('error_description')
   : null
-export const supabase = url && key ? createClient(url,key,{auth:{flowType:'pkce',persistSession:true,detectSessionInUrl:true}}) : null
+export const supabase = url && key ? createClient(url,key,{global:{fetch:(input, init) => fetch(input, {...init, signal: init?.signal || AbortSignal.timeout(25000)})},auth:{flowType:'pkce',persistSession:true,detectSessionInUrl:true}}) : null

@@ -49,16 +49,25 @@ export function useCamera() {
         throw new Error('Camera access is unavailable. Open this site on localhost or use HTTPS in a supported browser.')
       }
 
-      const quality = accountStorage.getItem('signbridge-camera-quality') || '720p'
+      const quality = accountStorage.getItem('signbridge-camera-quality') || (typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches ? '480p' : '720p')
       const dimensions = quality === '1080p' ? [1920, 1080] : quality === '480p' ? [854, 480] : [1280, 720]
-      const stream = await navigator.mediaDevices.getUserMedia({
+      const requestState = { timedOut: false }
+      const permission = { timer: undefined as ReturnType<typeof setTimeout> | undefined }
+      const pendingStream = navigator.mediaDevices.getUserMedia({
         video: {
           width: { ideal: dimensions[0] },
           height: { ideal: dimensions[1] },
           facingMode: { ideal: facingMode },
+          frameRate: { ideal: 24, max: 30 },
         },
         audio: false,
+      }).then(stream => {
+        if (requestState.timedOut) stream.getTracks().forEach(track => track.stop())
+        return stream
       })
+      const stream = await Promise.race([pendingStream, new Promise<never>((_, reject) => {
+        permission.timer = setTimeout(() => { requestState.timedOut = true; reject(new Error('Camera permission is still pending. Allow camera access in your browser, then try again.')) }, 20000)
+      })]).finally(() => clearTimeout(permission.timer))
 
       if (request !== requestRef.current) { stream.getTracks().forEach(track => track.stop()); return false }
       streamRef.current = stream

@@ -29,7 +29,7 @@ export function startAutomaticWelcome(options: {
     onStart: () => { if (active) { welcomed.add(options.key); waitingForInteraction = false; removeListeners(); options.notice('') } },
     onError: message => {
       if (!active) return
-      if (/blocked|not.allowed/i.test(message) && !attemptedRetry) {
+      if (/blocked|not.allowed|require a tap/i.test(message) && !attemptedRetry) {
         waitingForInteraction = true
         options.notice('Your browser will allow the welcome after your first tap or key press.')
         options.target.addEventListener('pointerup', interact)

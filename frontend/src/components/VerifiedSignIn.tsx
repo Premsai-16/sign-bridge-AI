@@ -4,6 +4,7 @@ import { accountRequest, flushAccountSaves } from '../lib/account'
 
 function authMessage(error: unknown) {
   const message = error instanceof Error ? error.message : 'Unable to sign in. Please try again.'
+  if (/timeout|timed out|aborted/i.test(message)) return 'The connection took too long. Your code may already be verified. Try Verify again; you do not need to request a new code.'
   if (/error sending.*email/i.test(message)) return 'We couldn’t send your verification email. The email delivery service needs attention. Your account has not been signed in. Please try again once delivery is restored.'
   if (/expired|invalid.*token|otp.*invalid/i.test(message)) return 'That code is invalid or has expired. Check the latest email, or request a new code.'
   return message
@@ -29,6 +30,7 @@ export default function VerifiedSignIn() {
   useEffect(()=>{if(!cooldown)return;const timer=setTimeout(()=>setCooldown(value=>value-1),1000);return()=>clearTimeout(timer)},[cooldown])
   useEffect(()=>{if(sent)codeInput.current?.focus()},[sent])
   async function finish(token:string) {
+    setNotice('Email verified. Opening your workspace… The free server may need up to a minute to wake up.')
     if (!await flushAccountSaves()) throw new Error('Your previous changes are still saving. Please try again.')
     const account = await accountRequest('/supabase',{method:'POST',body:JSON.stringify({access_token:token})})
     sessionStorage.removeItem('signbridge-owner-session')

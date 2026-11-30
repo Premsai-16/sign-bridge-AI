@@ -31,3 +31,15 @@ test('switching releases previous camera before requesting another',async()=>{
  const second=camera.start('environment');assert.equal(old.track.stopped,true)
  env.pending[1].reject(new Error('Camera busy'));assert.equal(await second,false);assert.equal(env.getState().stream,null)
 })
+
+test('unanswered permission times out and a late camera stream is released',async context=>{
+ context.mock.timers.enable({apis:['setTimeout']})
+ const env=setup(), camera=await hook(), pending=camera.start()
+ context.mock.timers.tick(20000)
+ assert.equal(await pending,false)
+ assert.equal(env.getState().isLoading,false)
+ assert.match(env.getState().error,/permission is still pending/)
+ const late=stream();env.pending[0].resolve(late)
+ await Promise.resolve();await Promise.resolve()
+ assert.equal(late.track.stopped,true)
+})

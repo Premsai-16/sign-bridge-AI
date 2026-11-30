@@ -731,12 +731,18 @@ export default function ConversationStudio() {
             )}
           </div>
 
+          <div role="status" className="px-5 py-3 text-sm border-b border-border">
+            {detector.error ? `Hand tracking unavailable: ${detector.error}` : isActive ? (detector.ready ? `Hand tracking ready · ${detector.hands} hands visible` : 'Loading hand tracking… Keep this page open.') : 'Camera processing starts when you tap Start signing.'}
+            {sharedModel && !sharedModel.published && <p className="mt-1 text-amber-700">No shared vocabulary has been published on this server. Hand tracking can work, but trained words cannot be recognized yet.</p>}
+            {modelError && <p className="mt-1 text-amber-700">Vocabulary could not load. Check your connection and try again.</p>}
+          </div>
           <CameraReadiness video={videoRef} active={isActive} hands={detector.hands} />
           {/* Quick Toolbar */}
           <div className="flex flex-wrap gap-2 p-4 sm:p-5 border-b border-border bg-card">
             <button
               type="button"
               onClick={toggleCamera}
+              disabled={isLoading}
               className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl bg-primary px-4 py-3 text-sm font-semibold text-primary-foreground hover:bg-primary/90 transition shadow-sm"
             >
               {isActive ? <CameraOff className="h-4 w-4" /> : <Camera className="h-4 w-4" />}

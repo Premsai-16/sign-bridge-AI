@@ -4,7 +4,7 @@ const base = (import.meta.env.VITE_API_URL || '').replace(/\/$/, '')
 export function getAccount(): Account | null { try { return JSON.parse(sessionStorage.getItem('signbridge-account') || 'null') } catch { return null } }
 export async function accountRequest(path: string, init: RequestInit = {}) {
   const account = getAccount()
-  const response = await fetch(`${base}/api/v1/account${path}`, { ...init, headers: { 'Content-Type': 'application/json', ...(account ? {Authorization: `Bearer ${account.access_token}`} : {}), ...init.headers } })
+  const response = await fetch(`${base}/api/v1/account${path}`, { ...init, signal: init.signal || AbortSignal.timeout(65000), headers: { 'Content-Type': 'application/json', ...(account ? {Authorization: `Bearer ${account.access_token}`} : {}), ...init.headers } })
   const data = await response.json().catch(() => null)
   if (!data) throw new Error(response.ok ? 'The server returned an unreadable response. Please retry.' : 'Unable to reach your account. Check the connection and retry.')
   if (!response.ok) throw new Error(typeof data.detail === 'string' ? data.detail : 'Please check your account details.')

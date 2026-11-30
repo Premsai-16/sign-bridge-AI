@@ -256,3 +256,14 @@ signbridge-ai-platform/
 
 - Built with ❤️ for accessibility and inclusion.
 - For third-party licenses, see [THIRD_PARTY_NOTICES.md](file:///Users/premsais/Desktop/final%20sign/signbridge-ai-platform/THIRD_PARTY_NOTICES.md).
+
+## Run locally on dedicated ports
+
+From this repository folder, run `npm run dev`. This starts the API on 8018, waits
+for it to become healthy, then starts the website at http://localhost:5188. Keep
+the terminal open; Ctrl+C stops both services. Existing projects on 5173 are not
+changed. The launcher loads the private root `.env` for the API. Dependencies
+must already be installed in `backend/venv` and `frontend/node_modules`.
+
+Supabase Auth must allow `http://localhost:5188/login` (and optionally
+`http://127.0.0.1:5188/login`) as redirect URLs. Production keeps its Render URL.

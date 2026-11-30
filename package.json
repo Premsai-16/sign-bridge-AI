@@ -1,0 +1,7 @@
+{
+  "name": "signbridge-local",
+  "private": true,
+  "scripts": {
+    "dev": "backend/venv/bin/python scripts/dev.py"
+  }
+}

@@ -107,7 +107,7 @@ const QUICK_SIGNS = [
 
 export default function ConversationStudio() {
   const { isActive, isLoading, error, start, stop, videoRef } = useCamera()
-  const detector = useMediaPipe(videoRef, isActive)
+  const detector = useMediaPipe(videoRef, isActive, isLoading)
   const [sharedModel, setSharedModel] = useState<SharedModel | null>(null)
   const [modelError, setModelError] = useState('')
   const [personalExamples, setPersonalExamples] = useState<SignExample[]>(loadSignExamples)
@@ -192,9 +192,13 @@ export default function ConversationStudio() {
 
   useEffect(() => {
     let active = true
+    let refreshing = false
+    const controller = new AbortController()
     const refresh = () => {
+      if (refreshing) return
+      refreshing = true
       void ownerApi
-        .model()
+        .model(controller.signal)
         .then(value => {
           if (active) {
             setSharedModel(value)
@@ -203,15 +207,16 @@ export default function ConversationStudio() {
         })
         .catch(() => {
           if (active) {
-            setSharedModel(null)
-            setModelError('Shared vocabulary is unavailable. Check the server connection.')
+            setModelError('Could not refresh shared vocabulary. Any previously loaded signs remain available; check the server connection.')
           }
         })
+        .finally(() => { refreshing = false })
     }
     refresh()
     const timer = window.setInterval(refresh, 60_000)
     return () => {
       active = false
+      controller.abort()
       window.clearInterval(timer)
     }
   }, [])

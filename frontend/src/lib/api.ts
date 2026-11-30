@@ -1,9 +1,10 @@
+import { fetchWithTimeout } from './network'
 const API_URL = (import.meta.env.VITE_API_URL || '').replace(/\/$/, '')
 
 async function request<T = Record<string, unknown>>(path: string, init?: RequestInit): Promise<T> {
   let response: Response
   try {
-    response = await fetch(`${API_URL}${path}`, init)
+    response = await fetchWithTimeout(`${API_URL}${path}`, init, 65000)
   } catch {
     throw new Error('Unable to reach SignBridge. Check that the API server is running.')
   }
@@ -152,5 +153,5 @@ export const ownerApi = {
   publish: (token: string) => ownerRequest<{ published: boolean; version: string; labels: string[]; examples_per_label: Record<string, { train: number; validation: number }>; validation_metrics: ModelVersion['validation_metrics'] }>('/api/v1/owner/publish', token, { method: 'POST' }),
   versions: (token: string) => ownerRequest<ModelVersion[]>('/api/v1/owner/versions', token),
   activateVersion: (token: string, version: string) => ownerRequest(`/api/v1/owner/versions/${encodeURIComponent(version)}/activate`, token, { method: 'POST' }),
-  model: () => ownerRequest<SharedModel>('/api/v1/owner/model', undefined, { cache: 'no-store' }),
+  model: (signal?: AbortSignal) => ownerRequest<SharedModel>('/api/v1/owner/model', undefined, { cache: 'no-store', signal }),
 }

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import { stripTypeScriptTypes } from 'node:module'
 async function load(file) {
- const code=stripTypeScriptTypes(fs.readFileSync(new URL(`../src/lib/${file}.ts`,import.meta.url),'utf8').replace('import.meta.env.VITE_API_URL',"''").replace("import { accountStorage } from './account'",'const accountStorage={getItem:()=>null,setItem(){}}'))
+ const code=stripTypeScriptTypes(fs.readFileSync(new URL(`../src/lib/${file}.ts`,import.meta.url),'utf8').replace("import { fetchWithTimeout } from './network'", 'const fetchWithTimeout = fetch').replace('import.meta.env.VITE_API_URL',"''").replace("import { accountStorage } from './account'",'const accountStorage={getItem:()=>null,setItem(){}}'))
  return import('data:text/javascript;base64,'+Buffer.from(code).toString('base64'))
 }
 const { predictSharedSequence, predictSharedSign }=await load('api')

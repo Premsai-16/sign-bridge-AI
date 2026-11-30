@@ -1,4 +1,4 @@
-import { translateAutomatically } from '../lib/auto-translate'
+import { emergencyText } from '../lib/emergency-translations'
 import { OUTPUT_LANGUAGES } from '../lib/languages'
 import { accountStorage } from '../lib/account'
 import { useEffect, useState } from 'react'
@@ -14,7 +14,7 @@ import {
   Check,
   HeartPulse,
 } from 'lucide-react'
-import { speakText } from '../lib/speech'
+import { stopSpeech, speakText } from '../lib/speech'
 
 interface PhraseCard {
   id: string
@@ -88,38 +88,26 @@ const SCENARIOS = [
 
 export default function AccessibilityNetwork() {
   const [language,setLanguage] = useState(() => accountStorage.getItem('signbridge-output-language') || 'en-IN')
-  const [translated,setTranslated] = useState<Record<string,string>>({})
-  useEffect(() => { const update = () => setLanguage(accountStorage.getItem('signbridge-output-language') || 'en-IN'); window.addEventListener('signbridge-language',update); return () => window.removeEventListener('signbridge-language',update) }, [])
+  const [speechError,setSpeechError] = useState('')
   const [selectedScenario, setSelectedScenario] = useState('healthcare')
   const [fullscreenPhrase, setFullscreenPhrase] = useState<PhraseCard | null>(null)
   const [copiedId, setCopiedId] = useState<string | null>(null)
   const [lastSpokenText, setLastSpokenText] = useState('')
+  useEffect(() => { const update = () => { stopSpeech(); setLastSpokenText(''); setSpeechError(''); setLanguage(accountStorage.getItem('signbridge-output-language') || 'en-IN') }; window.addEventListener('signbridge-language',update); return () => window.removeEventListener('signbridge-language',update) }, [])
 
   const activeData = SCENARIOS.find(s => s.id === selectedScenario) || SCENARIOS[0]
 
-  useEffect(() => {
-    if (language === 'en-IN' || language === 'hi-IN') return
-    const lifecycle = { active: true }
-    for (const phrase of activeData.phrases) {
-      const key = `${language}:${phrase.id}`
-      void translateAutomatically(phrase.text,language)
-        .then(text => { if(lifecycle.active) setTranslated(previous => ({...previous,[key]:text})) })
-        .catch(() => { if(lifecycle.active) setTranslated(previous => ({...previous,[key]:'Translation unavailable. English remains above.'})) })
-    }
-    return () => { lifecycle.active = false }
-  }, [language,activeData.phrases])
-  const phraseTranslation = (phrase: PhraseCard) => language === 'en-IN' ? phrase.text
-    : language === 'hi-IN' ? phrase.hindi
-    : translated[`${language}:${phrase.id}`] || 'Translating…'
+  const phraseTranslation = (phrase: PhraseCard) => emergencyText(phrase,language)
+  useEffect(() => () => stopSpeech(), [])
   const handleSpeak = (phrase: PhraseCard) => {
-    setLastSpokenText(phrase.text)
-    speakText(phrase.text, language, 0.95)
+    setSpeechError('')
+    const text = phraseTranslation(phrase)
+    speakText(text, language, 0.95, {translate:false, onStart:()=>setLastSpokenText(text), onError:setSpeechError})
   }
 
-  const handleCopy = (text: string, id: string) => {
-    navigator.clipboard?.writeText(text)
-    setCopiedId(id)
-    setTimeout(() => setCopiedId(null), 2000)
+  const handleCopy = async (text: string, id: string) => {
+    try { await navigator.clipboard.writeText(text); setCopiedId(id); setTimeout(() => setCopiedId(null), 2000) }
+    catch { setSpeechError('Copy is unavailable. Use the full-screen card to show this message.') }
   }
 
   return (
@@ -141,7 +129,8 @@ export default function AccessibilityNetwork() {
         </div>
       </div>
 
-      <label className="mb-5 block">Card language <select className="ml-3 rounded-xl border border-border bg-card p-3" value={language} onChange={event=>{setLanguage(event.target.value);accountStorage.setItem('signbridge-output-language',event.target.value);window.dispatchEvent(new Event('signbridge-language'))}}>{OUTPUT_LANGUAGES.map(item=><option key={item.code} value={item.code}>{item.name}</option>)}</select></label><p className="mb-5 text-sm text-muted-foreground">New translations use the online translation setting. Machine translations can need correction; the original English remains visible.</p>
+      <label className="mb-5 block">Card language <select className="ml-3 rounded-xl border border-border bg-card p-3" value={language} onChange={event=>{setLanguage(event.target.value);accountStorage.setItem('signbridge-output-language',event.target.value);window.dispatchEvent(new Event('signbridge-language'))}}>{OUTPUT_LANGUAGES.map(item=><option key={item.code} value={item.code}>{item.name}</option>)}</select></label><p className="mb-5 text-sm text-muted-foreground">Card translations are included for every language and display without an online translation request. English remains visible. Speech depends on the voices available on your device.</p>
+      {speechError && <p role="alert" className="mb-4 rounded-xl border border-amber-500 p-3">{speechError}</p>}
       {/* Scenario Selector Tabs */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-8">
         {SCENARIOS.map(scenario => {
@@ -220,7 +209,7 @@ export default function AccessibilityNetwork() {
                   )}
                   <div className="flex items-center gap-1">
                     <button
-                      onClick={() => handleCopy(phrase.text, phrase.id)}
+                      onClick={() => void handleCopy(phraseTranslation(phrase), phrase.id)}
                       className="p-1.5 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted transition"
                       title="Copy phrase"
                     >

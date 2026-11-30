@@ -13,6 +13,17 @@ const phrases: Record<string, string[]> = {
   help: ['ಸಹಾಯ', 'உதவி', 'సహాయం', 'मदद'],
   'please speak slowly': ['ದಯವಿಟ್ಟು ನಿಧಾನವಾಗಿ ಮಾತನಾಡಿ', 'தயவுசெய்து மெதுவாகப் பேசுங்கள்', 'దయచేసి నెమ్మదిగా మాట్లాడండి', 'कृपया धीरे बोलिए'],
 }
+// Text translations without bundled recordings use a matching device voice.
+const extraPhrases: Record<string, string[]> = {
+  'good morning': ['ಶುಭೋದಯ', 'காலை வணக்கம்', 'శుభోదయం', 'सुप्रभात'],
+  'good evening': ['ಶುಭ ಸಂಜೆ', 'மாலை வணக்கம்', 'శుభ సాయంత్రం', 'शुभ संध्या'],
+  'good night': ['ಶುಭ ರಾತ್ರಿ', 'இனிய இரவு', 'శుభ రాత్రి', 'शुभ रात्रि'],
+  good: ['ಚೆನ್ನಾಗಿದೆ', 'நல்லது', 'మంచిది', 'अच्छा'],
+  peace: ['ಶಾಂತಿ', 'அமைதி', 'శాంతి', 'शांति'],
+  please: ['ದಯವಿಟ್ಟು', 'தயவுசெய்து', 'దయచేసి', 'कृपया'],
+  namaste: ['ನಮಸ್ಕಾರ', 'வணக்கம்', 'నమస్కారం', 'नमस्ते'],
+  'i love you': ['ನಾನು ನಿಮ್ಮನ್ನು ಪ್ರೀತಿಸುತ್ತೇನೆ', 'நான் உங்களை நேசிக்கிறேன்', 'నేను మిమ్మల్ని ప్రేమిస్తున్నాను', 'मैं आपसे प्यार करता हूँ'],
+}
 export function builtInAudioText(key: string, language: string): string | undefined {
   if (language === 'en-IN') return Object.hasOwn(phrases, key) ? key : undefined
   return phrases[key]?.[['kn-IN', 'ta-IN', 'te-IN', 'hi-IN'].indexOf(language)]
@@ -27,6 +38,7 @@ export function translatePhrase(text: string, language: string): { text: string;
   // Text already written in the selected script is spoken as-is.
   if (nativeScripts[language]?.test(text)) return { text, translated: true }
   if (custom && (!nativeScripts[language] || nativeScripts[language].test(custom))) return { text: custom, translated: true }
-  const value = phrases[text.trim().toLowerCase().replace(/[.!?]+$/, '')]?.[index]
+  const phraseKey = text.trim().toLowerCase().replace(/[.!?]+$/, '')
+  const value = (phrases[phraseKey] || extraPhrases[phraseKey])?.[index]
   return { text: value || text, translated: index < 0 || Boolean(value) }
 }

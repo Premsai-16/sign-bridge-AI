@@ -108,3 +108,15 @@ test('camera gesture unlocks one reusable player for successive recognized phras
  assert.equal(player.src,'/audio/en-IN/water.wav')
  assert.equal(player.volume,1)
 })
+
+test('common greetings translate in all four languages without provider requests',async()=>{
+ const {translateAutomatically}=await import(`file://${directory}/auto-translate.mjs`)
+ const original=globalThis.fetch
+ globalThis.fetch=async()=>{throw new Error('Provider should not be called')}
+ try {
+  for(const [lang,expected] of [['kn-IN','ಶುಭೋದಯ'],['ta-IN','காலை வணக்கம்'],['te-IN','శుభోదయం'],['hi-IN','सुप्रभात']]) {
+   assert.equal(await translateAutomatically('Good morning',lang),expected)
+   for(const word of ['good','peace','please','good evening','good night']) assert.notEqual(await translateAutomatically(word,lang),word)
+  }
+ } finally {globalThis.fetch=original}
+})

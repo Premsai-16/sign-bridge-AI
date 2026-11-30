@@ -21,7 +21,9 @@ function normalizeHand(points: Array<{ x: number; y: number; z: number }>): numb
   return centered.flatMap(point => point.map(value => value / scale))
 }
 
-export function useMediaPipe(videoRef: React.RefObject<HTMLVideoElement | null>, enabled: boolean): HandDetection {
+export function useMediaPipe(videoRef: React.RefObject<HTMLVideoElement | null>, enabled: boolean, preparing = false): HandDetection {
+  const [requested, setRequested] = useState(false)
+  if (!requested && (enabled || preparing)) setRequested(true)
   const detectorRef = useRef<HandLandmarkerInstance | null>(null)
   const lastDetectionRef = useRef(0)
   const lastVideoTimeRef = useRef(-1)
@@ -40,7 +42,7 @@ export function useMediaPipe(videoRef: React.RefObject<HTMLVideoElement | null>,
   })
 
   useEffect(() => {
-    if (!enabled) return
+    if (!requested) return
     const controller = new AbortController()
     const load = async () => {
       try {
@@ -90,7 +92,7 @@ export function useMediaPipe(videoRef: React.RefObject<HTMLVideoElement | null>,
       detectorRef.current = null
       setState(current => ({ ...current, ready: false, hands: 0, rawHands: [], features: [], sequence: [] }))
     }
-  }, [enabled])
+  }, [requested])
 
   useEffect(() => {
     if (!enabled || !state.ready) {

@@ -6,10 +6,11 @@ import tailwindcss from '@tailwindcss/vite'
 export default defineConfig({
   plugins: [react(), tailwindcss()],
   server: {
-    port: 5173,
+    port: 5188,
+    strictPort: true,
     proxy: {
-      '/api': { target: 'http://127.0.0.1:8001', changeOrigin: true, ws: true },
-      '/health': { target: 'http://127.0.0.1:8001', changeOrigin: true },
+      '/api': { target: 'http://127.0.0.1:8018', changeOrigin: true, ws: true },
+      '/health': { target: 'http://127.0.0.1:8018', changeOrigin: true },
     },
   },
 })

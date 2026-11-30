@@ -35,3 +35,9 @@ predicted labels; maximum confidence difference was 0.000050. This comparison
 is not a real-world accuracy test. The original local model and videos are intact.
 The seed is restored after ephemeral restarts; newer training still requires
 durable storage and an updated deployment seed to survive redeployment.
+
+### Durable personal account saves
+
+Apply `supabase/migrations/20261130_account_saves.sql` once in the project's SQL editor before deploying the cloud-saves client. This creates a per-user JSON preferences table, row-level policies, and an atomic patch function. Signed-in clients use their own Supabase session; no service-role key is shipped. Existing backend saves migrate on first load only when no cloud row exists. Read failures stop loading instead of replacing cloud data with empty defaults.
+
+This persists profiles, favorites, learning progress and personal sign templates across Render redeploys. Owner training videos and newly published owner models still require durable backend storage; the existing Render model seed restores only the packaged published vocabulary.

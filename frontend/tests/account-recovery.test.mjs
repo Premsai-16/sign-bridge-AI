@@ -2,7 +2,7 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import {stripTypeScriptTypes} from 'node:module'
-const source=stripTypeScriptTypes(fs.readFileSync(new URL('../src/lib/account.ts',import.meta.url),'utf8').replace("import { supabase } from './supabase'",'const supabase=globalThis.testSupabase').replace('import.meta.env.VITE_API_URL',"''"))
+const source=stripTypeScriptTypes(fs.readFileSync(new URL('../src/lib/account.ts',import.meta.url),'utf8').replace("import { supabase } from './supabase'",'const supabase=globalThis.testSupabase').replace("import { fetchWithTimeout } from './network'",'const fetchWithTimeout=(...args)=>fetch(...args)').replace('import.meta.env.VITE_API_URL',"''"))
 let serial=0
 async function setup(){
  const saved=new Map([['signbridge-account',JSON.stringify({username:'supabase:one',role:'user',access_token:'expired'})]])

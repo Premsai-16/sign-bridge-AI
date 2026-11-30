@@ -4,13 +4,14 @@ import fs from 'node:fs'
 import vm from 'node:vm'
 
 const source = fs.readFileSync(new URL('../src/lib/supabase.ts', import.meta.url), 'utf8')
-  .replace(/import .*\n/, '')
+  .replace(/^import .*\n/gm, '')
   .replaceAll('import.meta.env.VITE_SUPABASE_URL', "'https://example.supabase.co'")
   .replaceAll('import.meta.env.VITE_SUPABASE_ANON_KEY', "'public-key'")
   .replaceAll('export const ', 'var ')
 function initialize(search) {
   const context = vm.createContext({
     URLSearchParams,
+    fetchWithTimeout() {},
     window: { location: { search } },
     createClient() { context.window.location.search = ''; return {} },
   })

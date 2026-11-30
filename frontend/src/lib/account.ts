@@ -1,4 +1,5 @@
 import { supabase } from './supabase'
+import { fetchWithTimeout } from './network'
 export interface Account { access_token: string; username: string; role: 'user' | 'owner' }
 const base = (import.meta.env.VITE_API_URL || '').replace(/\/$/, '')
 export function getAccount(): Account | null { try { return JSON.parse(sessionStorage.getItem('signbridge-account') || 'null') } catch { return null } }
@@ -10,11 +11,11 @@ async function renewAccountSession() {
     if (!supabase || previous?.role !== 'user') throw new Error('Please sign in again.')
     const {data, error} = await supabase.auth.getSession()
     if (error || !data.session) throw new Error('Your verification has expired. Please sign in again.')
-    const response = await fetch(`${base}/api/v1/account/supabase`, {
-      method: 'POST', signal: AbortSignal.timeout(65000),
+    const response = await fetchWithTimeout(`${base}/api/v1/account/supabase`, {
+      method: 'POST',
       headers: {'Content-Type':'application/json'},
       body: JSON.stringify({access_token:data.session.access_token}),
-    })
+    }, 65000)
     const refreshed = await response.json()
     if (!response.ok) throw new Error(typeof refreshed.detail === 'string' ? refreshed.detail : 'Could not restore your account. Retry shortly.')
     if (refreshed.username !== previous.username || refreshed.role !== 'user') throw new Error('Account identity changed. Please sign in again.')
@@ -25,7 +26,7 @@ async function renewAccountSession() {
 export async function accountRequest(path: string, init: RequestInit = {}) {
   const send = () => {
     const account = getAccount()
-    return fetch(`${base}/api/v1/account${path}`, { ...init, signal: init.signal || AbortSignal.timeout(65000), headers: { 'Content-Type': 'application/json', ...(account ? {Authorization: `Bearer ${account.access_token}`} : {}), ...init.headers } })
+    return fetchWithTimeout(`${base}/api/v1/account${path}`, { ...init, headers: { 'Content-Type': 'application/json', ...(account ? {Authorization: `Bearer ${account.access_token}`} : {}), ...init.headers } }, 65000)
   }
   let response = await send()
   if (response.status === 401 && getAccount()?.role === 'user' && !['/supabase','/login','/logout'].includes(path)) {

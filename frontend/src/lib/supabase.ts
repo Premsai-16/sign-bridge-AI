@@ -1,3 +1,4 @@
+import { fetchWithTimeout } from './network'
 import { createClient } from '@supabase/supabase-js'
 const url = import.meta.env.VITE_SUPABASE_URL
 const key = import.meta.env.VITE_SUPABASE_ANON_KEY
@@ -6,4 +7,4 @@ export const authCallback = typeof window !== 'undefined' && new URLSearchParams
 export const authCallbackError = typeof window !== 'undefined'
   ? new URLSearchParams(window.location.search).get('error_description')
   : null
-export const supabase = url && key ? createClient(url,key,{global:{fetch:(input, init) => fetch(input, {...init, signal: init?.signal || AbortSignal.timeout(25000)})},auth:{flowType:'pkce',persistSession:true,detectSessionInUrl:true}}) : null
+export const supabase = url && key ? createClient(url,key,{global:{fetch:fetchWithTimeout},auth:{flowType:'pkce',persistSession:true,detectSessionInUrl:true}}) : null

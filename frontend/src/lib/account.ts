@@ -44,6 +44,7 @@ let pending: Record<string,string | null> = {}
 let timer: ReturnType<typeof setTimeout> | undefined
 let saving = false
 export let saveStatus = 'Saved to your account'
+export const hasPendingAccountSaves = () => saving || Object.keys(pending).length > 0
 const report = (message: string) => { saveStatus = message; window.dispatchEvent(new Event('account-save-status')) }
 export async function loadAccountSaves() {
   const cloud = await cloudSavesFor(getAccount()?.username || '')

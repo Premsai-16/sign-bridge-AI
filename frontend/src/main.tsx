@@ -2,6 +2,13 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import './styles/index.css'
 import App from './App.tsx'
+import { recoverDeployment } from './lib/deploy-recovery'
+import { hasPendingAccountSaves } from './lib/account'
+
+window.addEventListener('vite:preloadError', event => {
+  const hasDraft = Array.from(document.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>('input:not([type=checkbox]):not([type=radio]), textarea')).some(field => Boolean(field.value.trim()))
+  recoverDeployment(event, sessionStorage, () => window.location.reload(), hasPendingAccountSaves() || hasDraft, navigator.onLine)
+})
 
 // Apply theme class before React renders
 const stored = localStorage.getItem('signbridge-theme')

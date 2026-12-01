@@ -2,7 +2,9 @@ import LocalizedNavLabel from '../components/LocalizedNavLabel'
 import AlphabetPractice from '../components/AlphabetPractice'
 import { accountStorage } from '../lib/account'
 import OfficialLesson from '../components/OfficialLesson'
-import { useState, useMemo } from 'react'
+import { useState, useMemo, useEffect } from 'react'
+import { ownerApi, predictSharedSequence, predictSharedSign, type SharedModel } from '../lib/api'
+import { learningTarget, learningScore } from '../lib/learning-score'
 import {
   Camera,
   CheckCircle2,
@@ -132,8 +134,35 @@ export default function LearnISL() {
   const [videoSize, setVideoSize] = useState({ width: 1280, height: 720 })
   const detector = useMediaPipe(videoRef, isActive, isLoading)
 
+  const [sharedModel, setSharedModel] = useState<SharedModel | null>(null)
+  const [modelError, setModelError] = useState('')
+  const [refreshKey, setRefreshKey] = useState(0)
+  useEffect(() => {
+    const controller = new AbortController()
+    const request = { refreshing: false }
+    const refresh = async () => {
+      if (request.refreshing) return
+      request.refreshing = true
+      try {
+        const model = await ownerApi.model(controller.signal)
+        if (!controller.signal.aborted) { setSharedModel(model); setModelError('') }
+      } catch {
+        if (!controller.signal.aborted) setModelError('Unable to refresh trained signs. Check your connection and retry.')
+      } finally { request.refreshing = false }
+    }
+    void refresh()
+    const timer = window.setInterval(refresh, 60000)
+    return () => { controller.abort(); window.clearInterval(timer) }
+  }, [refreshKey])
+  const trainedPrediction = useMemo(() => {
+    if (!isActive || !detector.hands || !sharedModel?.published) return null
+    return predictSharedSequence(sharedModel, detector.sequence) || (!sharedModel.templates ? predictSharedSign(sharedModel, detector.features) : null)
+  }, [isActive, detector.hands, detector.sequence, detector.features, sharedModel])
   const currentSign = conversationSign || PRACTICE_SIGNS[currentSignIndex] || PRACTICE_SIGNS[0]
+  const trainedTarget = learningTarget(currentSign.label, sharedModel?.published ? Object.keys(sharedModel.templates || sharedModel.centroids || {}) : [])
   const accuracy = useMemo(() => {
+    if (trainedTarget) return learningScore(trainedTarget, trainedPrediction)
+    if (conversationSign) return 0
     if (!currentSign.targetKey || !isActive || !detector.rawHands.length) return 0
     const geom = detector.geometricPrediction
     if (!geom) return 0
@@ -142,7 +171,7 @@ export default function LearnISL() {
     return predicted.includes(target) || target.includes(predicted.split('/')[0].trim())
       ? Math.round(geom.confidence * 100)
       : 0
-  }, [currentSign.targetKey, detector.geometricPrediction, detector.rawHands.length, isActive])
+  }, [trainedTarget, trainedPrediction, conversationSign, currentSign.targetKey, detector.geometricPrediction, detector.rawHands.length, isActive])
   function completePractice() {
     if (masteredIds.includes(currentSign.id)) return
     const next = [...masteredIds, currentSign.id]
@@ -337,12 +366,13 @@ export default function LearnISL() {
             {cameraError && <p role="alert" className="p-4 text-destructive">{cameraError}</p>}
             {detector.error && <div role="alert" className="p-4 text-destructive"><p>{detector.error}</p><button className="action-secondary mt-2" onClick={stop}>Stop camera and retry</button></div>}
             {isActive && !detector.ready && !detector.error && <p role="status" className="p-4">Preparing hand tracking… Your camera is open.</p>}
-            {/* Only supported poses receive experimental feedback. */}
-            {!currentSign.targetKey ? <div role="status" className="border-t border-border bg-card p-5"><p className="font-semibold">Self-guided practice: {currentSign.label}</p><p className="mt-2 text-sm text-muted-foreground">Use the camera as a mirror and follow your learning reference. This phrase has no automatic score.</p><p className="mt-2 text-sm">{isActive && detector.ready ? `${detector.hands} hand(s) tracked` : 'Start the camera when you are ready.'}</p></div> : <div className="border-t border-border bg-card p-5">
+            {modelError && <div role="alert" className="p-4"><p>{modelError}</p><button className="action-secondary mt-2" onClick={() => setRefreshKey(key => key + 1)}>Retry vocabulary</button></div>}
+            {/* Match full movements using the same published model as Live Studio. */}
+            {(conversationSign && !trainedTarget) || (!currentSign.targetKey && !trainedTarget) ? <div role="status" className="border-t border-border bg-card p-5"><p className="font-semibold">Self-guided practice: {currentSign.label}</p><p className="mt-2 text-sm text-muted-foreground">Use the camera as a mirror and follow your learning reference. {!sharedModel ? (modelError ? 'Scoring unavailable until vocabulary loads. Retry above.' : 'Loading trained vocabulary…') : 'Not trained yet: the owner must record examples and publish this phrase to enable automatic scoring.'}</p><p className="mt-2 text-sm">{isActive && detector.ready ? `${detector.hands} hand(s) tracked` : 'Start the camera when you are ready.'}</p></div> : <div className="border-t border-border bg-card p-5">
               <div className="flex items-center justify-between text-xs font-semibold mb-2">
                 <span className="text-muted-foreground">Match with Target: {currentSign.label}</span>
                 <span className={accuracy >= 80 ? 'text-emerald-500' : 'text-primary'}>
-                  {accuracy > 0 ? `${accuracy}% detector confidence` : 'No matching pose'}
+                  {accuracy > 0 ? `${accuracy}% detector confidence` : !isActive ? 'Start camera to score' : !detector.hands ? 'Show your hands' : trainedPrediction && trainedTarget ? `Detected: ${trainedPrediction.label}` : 'Waiting for matching movement'}
                 </span>
               </div>
               <div className="h-3 w-full rounded-full bg-muted overflow-hidden">
@@ -356,7 +386,7 @@ export default function LearnISL() {
                 />
               </div>
               <p className="text-xs text-muted-foreground mt-2">
-                Experimental shape feedback only. Compare with an official reference; this score does not measure ISL correctness.
+                {trainedTarget ? 'Automatic match confidence against owner-trained examples. This is model confidence, not a certified measure of ISL correctness.' : 'Experimental shape feedback only. Compare with an official reference; this score does not measure ISL correctness.'}
               </p>
             </div>}
           </div>

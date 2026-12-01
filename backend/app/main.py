@@ -100,7 +100,11 @@ async def list_models():
 class FrontendFiles(StaticFiles):
     async def get_response(self, path, scope):
         try:
-            return await super().get_response(path, scope)
+            response = await super().get_response(path, scope)
+            if path.startswith(('mediapipe/wasm/', 'models/')):
+                # Tracking binaries are static; avoid revalidating large files on every visit.
+                response.headers['Cache-Control'] = 'public, max-age=86400'
+            return response
         except StarletteHTTPException as error:
             if error.status_code != 404 or path.startswith(("api/", "assets/", "audio/", "lessons/")) or "." in path or scope["method"] not in ("GET", "HEAD"):
                 raise

@@ -107,7 +107,7 @@ const QUICK_SIGNS = [
 
 export default function ConversationStudio() {
   const { isActive, isLoading, error, start, stop, videoRef } = useCamera()
-  const detector = useMediaPipe(videoRef, isActive, isLoading)
+  const detector = useMediaPipe(videoRef, isActive, isLoading, true)
   const [sharedModel, setSharedModel] = useState<SharedModel | null>(null)
   const [modelError, setModelError] = useState('')
   const [personalExamples, setPersonalExamples] = useState<SignExample[]>(loadSignExamples)
@@ -737,7 +737,7 @@ export default function ConversationStudio() {
           </div>
 
           <div role="status" className="px-5 py-3 text-sm border-b border-border">
-            {detector.error ? `Hand tracking unavailable: ${detector.error}` : isActive ? (detector.ready ? `Hand tracking ready · ${detector.hands} hands visible` : 'Loading hand tracking… Keep this page open.') : 'Camera processing starts when you tap Start signing.'}
+            {detector.error ? `Hand tracking unavailable: ${detector.error}` : isActive ? (detector.ready ? `Hand tracking ready · ${detector.hands} hands visible` : 'Loading hand tracking… Keep this page open.') : detector.ready ? 'Hand tracking ready. Tap Start signing to open your camera.' : 'Preparing hand tracking… Your camera stays off until you tap Start signing.'}
             {sharedModel && !sharedModel.published && <p className="mt-1 text-amber-700">No shared vocabulary has been published on this server. Hand tracking can work, but trained words cannot be recognized yet.</p>}
             {modelError && <p className="mt-1 text-amber-700">Vocabulary could not load. Check your connection and try again.</p>}
           </div>

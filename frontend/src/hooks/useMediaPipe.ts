@@ -1,3 +1,4 @@
+import { acquireHandTracker } from '../lib/hand-tracker-loader'
 import { useEffect, useRef, useState } from 'react'
 import type { HandLandmarker as HandLandmarkerInstance } from '@mediapipe/tasks-vision'
 import { classifyHandGesture, type DetectedHandInfo, type GeometricSignPrediction } from '../lib/gesture-classifier'
@@ -21,8 +22,8 @@ function normalizeHand(points: Array<{ x: number; y: number; z: number }>): numb
   return centered.flatMap(point => point.map(value => value / scale))
 }
 
-export function useMediaPipe(videoRef: React.RefObject<HTMLVideoElement | null>, enabled: boolean, preparing = false): HandDetection {
-  const [requested, setRequested] = useState(false)
+export function useMediaPipe(videoRef: React.RefObject<HTMLVideoElement | null>, enabled: boolean, preparing = false, warmOnMount = false): HandDetection {
+  const [requested, setRequested] = useState(warmOnMount)
   if (!requested && (enabled || preparing)) setRequested(true)
   const detectorRef = useRef<HandLandmarkerInstance | null>(null)
   const lastDetectionRef = useRef(0)
@@ -47,33 +48,11 @@ export function useMediaPipe(videoRef: React.RefObject<HTMLVideoElement | null>,
   useEffect(() => {
     if (!requested) return
     const controller = new AbortController()
+    const lease = acquireHandTracker()
     const load = async () => {
       try {
-        const { FilesetResolver, HandLandmarker } = await import('@mediapipe/tasks-vision')
-        let fileset
-        try {
-          fileset = await FilesetResolver.forVisionTasks('/mediapipe/wasm')
-        } catch {
-          // Keep the fallback on the same version as the installed JS bundle.
-          fileset = await FilesetResolver.forVisionTasks('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.2.3/wasm')
-        }
-
-        if (controller.signal.aborted) return
-        const options = {
-          runningMode: 'VIDEO',
-          numHands: 2,
-          minHandDetectionConfidence: 0.55,
-          minHandPresenceConfidence: 0.55,
-          minTrackingConfidence: 0.55,
-        } as const
-        const create = (delegate: 'GPU' | 'CPU') =>
-          HandLandmarker.createFromOptions(fileset, {
-            ...options,
-            baseOptions: { modelAssetPath: '/models/hand_landmarker.task', delegate },
-          })
-        const created = await create('GPU').catch(() => create('CPU'))
+        const created = await lease.ready
         if (controller.signal.aborted) {
-          created.close()
           return
         }
         detectorRef.current = created
@@ -91,7 +70,7 @@ export function useMediaPipe(videoRef: React.RefObject<HTMLVideoElement | null>,
     void load()
     return () => {
       controller.abort()
-      detectorRef.current?.close()
+      lease.release()
       detectorRef.current = null
       setState(current => ({ ...current, ready: false, hands: 0, rawHands: [], features: [], sequence: [] }))
     }

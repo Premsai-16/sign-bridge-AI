@@ -64,10 +64,12 @@ def register(body: Credentials, db: Session = Depends(get_db)):
 @router.post('/login', dependencies=[Depends(throttle)])
 def login(body: Credentials, db: Session = Depends(get_db)):
     owner_name, owner_password = os.getenv('ADMIN_USERNAME'), os.getenv('ADMIN_PASSWORD')
-    if owner_name and owner_password and secrets.compare_digest(body.username, owner_name) and secrets.compare_digest(body.password.encode(), owner_password.encode()):
+    if not owner_name or not owner_password:
+        raise HTTPException(503, 'Owner sign-in is not configured on this server. Set ADMIN_USERNAME and ADMIN_PASSWORD in the Render environment settings, then redeploy.')
+    if secrets.compare_digest(body.username, owner_name) and secrets.compare_digest(body.password.encode(), owner_password.encode()):
         token = issue_owner_session(owner_name, db)
         return {'access_token': token, 'username': owner_name, 'role': 'owner'}
-    raise HTTPException(401, 'Use email verification to sign in. Password sign-in is reserved for the owner.')
+    raise HTTPException(401, 'Incorrect owner ID or password. Use the owner credentials configured on this server.')
 
 @router.get('/me')
 def me(user: User = Depends(current_user)):

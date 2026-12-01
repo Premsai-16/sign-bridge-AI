@@ -93,7 +93,9 @@ export function useCamera() {
           ? 'Camera permission was denied. Allow camera access in your browser settings and try again.'
           : err instanceof DOMException && err.name === 'NotFoundError'
             ? 'No camera was found. Connect a camera and try again.'
-            : err instanceof Error ? err.message : 'Camera access failed. Please try again.',
+            : err instanceof DOMException && (err.name === 'NotReadableError' || err.name === 'AbortError')
+              ? 'The camera is busy or could not start. Close other camera apps or tabs, then try again.'
+              : err instanceof Error ? err.message : 'Camera access failed. Please try again.',
         stream: null,
       })
       return false

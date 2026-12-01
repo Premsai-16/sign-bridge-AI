@@ -129,7 +129,7 @@ export default function LearnISL() {
 
   const { isActive, isLoading, error: cameraError, start, stop, videoRef } = useCamera()
   const [videoSize, setVideoSize] = useState({ width: 1280, height: 720 })
-  const detector = useMediaPipe(videoRef, isActive)
+  const detector = useMediaPipe(videoRef, isActive, isLoading)
 
   const currentSign = PRACTICE_SIGNS[currentSignIndex] || PRACTICE_SIGNS[0]
   const accuracy = useMemo(() => {
@@ -266,7 +266,7 @@ export default function LearnISL() {
                   className="inline-flex items-center gap-1.5 rounded-xl bg-primary px-3.5 py-1.5 text-xs font-semibold text-primary-foreground hover:bg-primary/90 transition shadow-sm"
                 >
                   <Video className="h-3.5 w-3.5" />
-                  Start Camera
+                  {isLoading ? 'Opening camera…' : 'Start Camera'}
                 </button>
               )}
             </div>
@@ -277,6 +277,7 @@ export default function LearnISL() {
                 ref={videoRef}
                 className="h-full w-full object-contain transform -scale-x-100"
                 onLoadedMetadata={event => setVideoSize({ width: event.currentTarget.videoWidth, height: event.currentTarget.videoHeight })}
+                autoPlay
                 playsInline
                 muted
               />
@@ -311,7 +312,7 @@ export default function LearnISL() {
                     className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-primary to-secondary px-6 py-3 text-sm font-semibold text-primary-foreground hover:opacity-95 shadow-lg transition"
                   >
                     <Video className="h-4 w-4" />
-                    Enable Camera & Begin
+                    {isLoading ? 'Waiting for camera permission…' : 'Enable Camera & Begin'}
                   </button>
                 </div>
               )}
@@ -332,6 +333,8 @@ export default function LearnISL() {
             </div>
 
             {cameraError && <p role="alert" className="p-4 text-destructive">{cameraError}</p>}
+            {detector.error && <div role="alert" className="p-4 text-destructive"><p>{detector.error}</p><button className="action-secondary mt-2" onClick={stop}>Stop camera and retry</button></div>}
+            {isActive && !detector.ready && !detector.error && <p role="status" className="p-4">Preparing hand tracking… Your camera is open.</p>}
             {/* Experimental detector feedback */}
             <div className="border-t border-border bg-card p-5">
               <div className="flex items-center justify-between text-xs font-semibold mb-2">
@@ -558,7 +561,7 @@ export default function LearnISL() {
                   disabled={!PRACTICE_SIGNS.some(sign => sign.label.toLowerCase().includes(item.title.toLowerCase().split('/')[0].trim()))}
                   className="disabled:opacity-40 mt-4 inline-flex items-center justify-center gap-1.5 rounded-xl border border-border py-2 text-xs font-semibold text-primary hover:bg-primary/10 transition"
                 >
-                  {PRACTICE_SIGNS.some(sign => sign.label.toLowerCase().includes(item.title.toLowerCase().split('/')[0].trim())) ? 'Practice camera pose' : 'Camera example unavailable'}
+                  {PRACTICE_SIGNS.some(sign => sign.label.toLowerCase().includes(item.title.toLowerCase().split('/')[0].trim())) ? 'Practice camera pose' : 'Reference only · no automatic scoring'}
                   <ArrowRight className="h-3 w-3" />
                 </button>
               </div>

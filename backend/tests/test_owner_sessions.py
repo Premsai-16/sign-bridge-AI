@@ -37,3 +37,18 @@ def test_owner_password_change_invalidates_existing_session(monkeypatch):
         assert client.get('/api/v1/owner/examples',headers=headers).status_code == 401
     finally:
         client.post('/api/v1/auth/logout',headers=headers)
+
+
+def test_account_owner_login_reports_configuration_and_credentials(monkeypatch):
+    client = TestClient(app)
+    monkeypatch.delenv('ADMIN_USERNAME', raising=False)
+    monkeypatch.delenv('ADMIN_PASSWORD', raising=False)
+    credentials = {'username': 'owner-test', 'password': 'wrong-password'}
+    response = client.post('/api/v1/account/login', json=credentials)
+    assert response.status_code == 503
+    assert 'not configured' in response.json()['detail']
+    monkeypatch.setenv('ADMIN_USERNAME', 'owner-test')
+    monkeypatch.setenv('ADMIN_PASSWORD', 'correct-password')
+    response = client.post('/api/v1/account/login', json=credentials)
+    assert response.status_code == 401
+    assert 'Incorrect owner' in response.json()['detail']

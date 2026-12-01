@@ -31,7 +31,7 @@ test('romanized owner override does not replace native built-in greeting',()=>{
 test('queued recordings play sequentially and stop clears the queue',()=>{
  values.set('signbridge-output-language','kn-IN');speech.speakText('hello');speech.speakText('water','en-IN',1,{queue:true});assert.equal(players.length,1)
  players[0].onended();assert.equal(players.length,2);assert.equal(players[1].src,'/audio/kn-IN/water.wav')
- speech.speakText('yes','en-IN',1,{queue:true});speech.stopSpeech();players[1].onended();assert.equal(players.length,2)
+ speech.speakText('yes','en-IN',1,{queue:true});const lateEnd=players[1].onended;speech.stopSpeech();assert.equal(players[1].onended,null);lateEnd();assert.equal(players.length,2)
 })
 test('all shipped recordings exist',()=>{
  for(const language of languages.OUTPUT_LANGUAGES)for(const key of languages.PHRASE_KEYS){const file=new URL(`../public/audio/${language.code}/${key.replaceAll(' ','-')}.wav`,import.meta.url);assert.ok(fs.statSync(file).size>1000)}
@@ -119,4 +119,22 @@ test('common greetings translate in all four languages without provider requests
    for(const word of ['good','peace','please','good evening','good night']) assert.notEqual(await translateAutomatically(word,lang),word)
   }
  } finally {globalThis.fetch=original}
+})
+
+test('stalled recording times out and releases the next speech job',async(t)=>{
+ t.mock.timers.enable({apis:['setTimeout']})
+ const original=Audio.prototype.play
+ let attempts=0,error='',stalledPlayer,lateStart
+ Audio.prototype.play=function(){if(++attempts===1){stalledPlayer=this;lateStart=this.onplaying;return new Promise(()=>{})};this.onplaying?.();return Promise.resolve()}
+ try {
+  speech.speakText('hello','en-IN',1,{translate:false,onError:message=>{error=message}})
+  speech.speakText('yes','en-IN',1,{translate:false,queue:true})
+  t.mock.timers.tick(12001)
+  assert.match(error,/too long/)
+  assert.equal(attempts,2)
+  assert.equal(speech.getLastSpeech().text,'yes')
+  assert.equal(stalledPlayer.paused,true)
+  lateStart()
+  assert.equal(speech.getLastSpeech().text,'yes')
+ } finally {Audio.prototype.play=original;speech.stopSpeech();t.mock.timers.reset()}
 })

@@ -39,14 +39,16 @@ export function enableSpeechPlayback() {
   }
 }
 let activeJob: SpeechJob | null = null
+let cleanupActiveJob: (() => void) | null = null
 let currentUtterance: SpeechSynthesisUtterance | null = null
 let lastSpeech: { text: string; language: string } | null = null
 const locale = (value: string) => value.replace(/_/g, '-').toLowerCase()
 const notify = (state: string, job?: SpeechJob, error?: string) => window.dispatchEvent(new CustomEvent('signbridge-speech', { detail: { state, text: job?.text, language: job?.language, error } }))
 export function getLastSpeech() { return lastSpeech }
 export function stopSpeech() {
+  cleanupActiveJob?.(); cleanupActiveJob = null
   generation += 1; jobs = []; busy = false; activeJob = null
-  if (audio) { audio.pause(); audio.src = ''; audio = null }
+  if (audio) { audio.onplaying = null; audio.onended = null; audio.onerror = null; audio.pause(); audio.src = ''; audio = null }
   if (currentUtterance) { currentUtterance.onend = null; currentUtterance.onerror = null }
   window.speechSynthesis?.cancel(); currentUtterance = null
   notify('stopped')
@@ -80,20 +82,24 @@ async function playNext() {
   const abort = () => {
     if (activeJob !== job || settled) return
     settled = true
-    clearTimeout(startupTimer)
+    cleanupActiveJob?.(); cleanupActiveJob = null
     generation += 1
-    if (audio) { audio.pause(); audio.src = ''; audio = null }
+    if (audio) { audio.onplaying = null; audio.onended = null; audio.onerror = null; audio.pause(); audio.src = ''; audio = null }
     if (currentUtterance) { currentUtterance.onend = null; currentUtterance.onerror = null; window.speechSynthesis?.cancel(); currentUtterance = null }
     busy = false; activeJob = null
     void playNext()
   }
   job.callbacks.signal?.addEventListener('abort', abort, { once: true })
-  const started = () => { if (token !== generation) return; clearTimeout(startupTimer); lastSpeech = { text: job.text, language: job.language }; job.callbacks.onStart?.(); notify('speaking', job) }
+  cleanupActiveJob = () => { clearTimeout(startupTimer); job.callbacks.signal?.removeEventListener('abort', abort) }
+  const started = () => { if (token !== generation || settled) return; clearTimeout(startupTimer); lastSpeech = { text: job.text, language: job.language }; job.callbacks.onStart?.(); notify('speaking', job) }
   const finish = (error?: string) => {
     if (token !== generation || settled) return
     settled = true
-    clearTimeout(startupTimer)
-    job.callbacks.signal?.removeEventListener('abort', abort)
+    cleanupActiveJob?.(); cleanupActiveJob = null
+    if (audio) {
+      audio.onplaying = null; audio.onended = null; audio.onerror = null
+      if (error) { audio.pause(); audio.src = '' }
+    }
     busy = false; activeJob = null; audio = null; currentUtterance = null
     if (error) { job.callbacks.onError?.(error); notify('error', job, error) }
     else { job.callbacks.onEnd?.(); notify('finished', job) }
@@ -113,6 +119,7 @@ async function playNext() {
     audio.playbackRate = job.rate; audio.volume = job.volume
     audio.onplaying = started; audio.onended = () => finish()
     audio.onerror = () => finish('The phrase audio could not load. Refresh the page and try Test greeting.')
+    startupTimer = setTimeout(() => finish('The phrase audio took too long to start. Check your connection, then tap Replay.'), 12000)
     try { await audio.play() } catch { playbackUnlocked = false; finish('Your browser blocked audio. Tap Replay or a phrase to enable sound, then try again.') }
     return
   }

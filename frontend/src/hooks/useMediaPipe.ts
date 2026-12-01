@@ -41,6 +41,9 @@ export function useMediaPipe(videoRef: React.RefObject<HTMLVideoElement | null>,
     error: null,
   })
 
+  // A failed load can be retried by stopping and starting the camera.
+  if (requested && !enabled && !preparing && !state.ready && state.error) setRequested(false)
+
   useEffect(() => {
     if (!requested) return
     const controller = new AbortController()
@@ -80,7 +83,7 @@ export function useMediaPipe(videoRef: React.RefObject<HTMLVideoElement | null>,
           setState(current => ({
             ...current,
             ready: false,
-            error: err instanceof Error ? err.message : 'Hand detection could not initialize.',
+            error: `${err instanceof Error ? err.message : 'Hand detection could not initialize.'} Stop and restart the camera to retry.`,
           }))
         }
       }
@@ -96,12 +99,12 @@ export function useMediaPipe(videoRef: React.RefObject<HTMLVideoElement | null>,
 
   useEffect(() => {
     if (!enabled || !state.ready) {
-      if (!enabled) resetSequenceRef.current = true
+      if (!enabled) { resetSequenceRef.current = true; lastVideoTimeRef.current = -1 }
       return
     }
     let interval = 80
     const detect = (time: number) => {
-      if (document.hidden) { animationFrameRef.current = requestAnimationFrame(detect); return }
+      if (document.hidden) { resetSequenceRef.current = true; animationFrameRef.current = requestAnimationFrame(detect); return }
       const video = videoRef.current
       const detector = detectorRef.current
       if (video && detector && video.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA && video.currentTime !== lastVideoTimeRef.current && time - lastDetectionRef.current >= interval) {

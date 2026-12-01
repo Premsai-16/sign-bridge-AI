@@ -117,6 +117,7 @@ const PRACTICE_SIGNS: PracticeSign[] = [
 export default function LearnISL() {
   const [activeTab, setActiveTab] = useState<'practice' | 'alphabet' | 'numbers' | 'phrases'>('alphabet')
   const [currentSignIndex, setCurrentSignIndex] = useState(0)
+  const [conversationSign, setConversationSign] = useState<PracticeSign | null>(null)
   const [masteredIds, setMasteredIds] = useState<string[]>(() => {
     try {
       return JSON.parse(accountStorage.getItem('signbridge-mastered-signs') || '[]')
@@ -131,9 +132,9 @@ export default function LearnISL() {
   const [videoSize, setVideoSize] = useState({ width: 1280, height: 720 })
   const detector = useMediaPipe(videoRef, isActive, isLoading)
 
-  const currentSign = PRACTICE_SIGNS[currentSignIndex] || PRACTICE_SIGNS[0]
+  const currentSign = conversationSign || PRACTICE_SIGNS[currentSignIndex] || PRACTICE_SIGNS[0]
   const accuracy = useMemo(() => {
-    if (!isActive || !detector.rawHands.length) return 0
+    if (!currentSign.targetKey || !isActive || !detector.rawHands.length) return 0
     const geom = detector.geometricPrediction
     if (!geom) return 0
     const predicted = geom.label.toLowerCase()
@@ -153,6 +154,7 @@ export default function LearnISL() {
   }
 
   const handleSelectSign = (index: number) => {
+    setConversationSign(null)
     setCurrentSignIndex(index)
     setShowCelebration(false)
     speakText(PRACTICE_SIGNS[index].label.split('/')[0], 'en-IN', 1.0)
@@ -335,8 +337,8 @@ export default function LearnISL() {
             {cameraError && <p role="alert" className="p-4 text-destructive">{cameraError}</p>}
             {detector.error && <div role="alert" className="p-4 text-destructive"><p>{detector.error}</p><button className="action-secondary mt-2" onClick={stop}>Stop camera and retry</button></div>}
             {isActive && !detector.ready && !detector.error && <p role="status" className="p-4">Preparing hand tracking… Your camera is open.</p>}
-            {/* Experimental detector feedback */}
-            <div className="border-t border-border bg-card p-5">
+            {/* Only supported poses receive experimental feedback. */}
+            {!currentSign.targetKey ? <div role="status" className="border-t border-border bg-card p-5"><p className="font-semibold">Self-guided practice: {currentSign.label}</p><p className="mt-2 text-sm text-muted-foreground">Use the camera as a mirror and follow your learning reference. This phrase has no automatic score.</p><p className="mt-2 text-sm">{isActive && detector.ready ? `${detector.hands} hand(s) tracked` : 'Start the camera when you are ready.'}</p></div> : <div className="border-t border-border bg-card p-5">
               <div className="flex items-center justify-between text-xs font-semibold mb-2">
                 <span className="text-muted-foreground">Match with Target: {currentSign.label}</span>
                 <span className={accuracy >= 80 ? 'text-emerald-500' : 'text-primary'}>
@@ -356,7 +358,7 @@ export default function LearnISL() {
               <p className="text-xs text-muted-foreground mt-2">
                 Experimental shape feedback only. Compare with an official reference; this score does not measure ISL correctness.
               </p>
-            </div>
+            </div>}
           </div>
 
           {/* Right Column: Sign Instructions & Practice Playlist */}
@@ -365,7 +367,7 @@ export default function LearnISL() {
             <div className="rounded-3xl border border-primary/30 bg-primary/5 p-6 shadow-sm">
               <div className="flex items-center justify-between mb-3">
                 <span className="inline-flex items-center rounded-full bg-primary/10 px-3 py-1 text-xs font-semibold text-primary uppercase">
-                  Target Sign #{currentSignIndex + 1}
+                  {conversationSign ? 'Conversation practice' : `Target Sign #${currentSignIndex + 1}`}
                 </span>
                 <button
                   onClick={() => speakText(currentSign.label, 'en-IN', 1.0)}
@@ -391,7 +393,7 @@ export default function LearnISL() {
               </div>
 
               <button className="action-primary mb-4 w-full" disabled={masteredIds.includes(currentSign.id)} onClick={completePractice}>{masteredIds.includes(currentSign.id) ? 'Practice saved' : 'Mark as practised · self-check'}</button>
-              <div className="flex gap-2">
+              {!conversationSign && <div className="flex gap-2">
                 <button
                   disabled={currentSignIndex === 0}
                   onClick={() => handleSelectSign(currentSignIndex - 1)}
@@ -406,7 +408,8 @@ export default function LearnISL() {
                 >
                   Next Sign
                 </button>
-              </div>
+              </div>}
+              {conversationSign && <button className="action-secondary w-full" onClick={() => { stop(); setActiveTab('phrases') }}>Choose another conversation sign</button>}
             </div>
 
             {/* Practice Playlist Queue */}
@@ -414,7 +417,7 @@ export default function LearnISL() {
               <h3 className="font-display text-lg font-bold mb-3">Experimental pose examples</h3><p className="mb-3 text-sm text-muted-foreground">These shapes test camera tracking. They are not a validated ISL alphabet or phrase dictionary.</p>
               <div className="space-y-2 max-h-[300px] overflow-y-auto pr-1">
                 {PRACTICE_SIGNS.map((item, idx) => {
-                  const isCurrent = idx === currentSignIndex
+                  const isCurrent = !conversationSign && idx === currentSignIndex
                   const isMastered = masteredIds.includes(item.id)
 
                   return (
@@ -556,12 +559,19 @@ export default function LearnISL() {
                     const matching = PRACTICE_SIGNS.findIndex(s =>
                       s.label.toLowerCase().includes(item.title.toLowerCase().split('/')[0].trim())
                     )
+                    setConversationSign({
+                      id: `conversation-${item.title.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`,
+                      label: item.title,
+                      category: 'phrase',
+                      hindi: item.hindi,
+                      tip: item.desc,
+                      targetKey: matching >= 0 ? PRACTICE_SIGNS[matching].targetKey : '',
+                    })
                     if (matching !== -1) setCurrentSignIndex(matching)
                   }}
-                  disabled={!PRACTICE_SIGNS.some(sign => sign.label.toLowerCase().includes(item.title.toLowerCase().split('/')[0].trim()))}
                   className="disabled:opacity-40 mt-4 inline-flex items-center justify-center gap-1.5 rounded-xl border border-border py-2 text-xs font-semibold text-primary hover:bg-primary/10 transition"
                 >
-                  {PRACTICE_SIGNS.some(sign => sign.label.toLowerCase().includes(item.title.toLowerCase().split('/')[0].trim())) ? 'Practice camera pose' : 'Reference only · no automatic scoring'}
+                  Practice with camera
                   <ArrowRight className="h-3 w-3" />
                 </button>
               </div>
